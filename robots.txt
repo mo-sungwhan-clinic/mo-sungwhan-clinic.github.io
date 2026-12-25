@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://mo-sungwhan-clinic.github.io/sitemap.xml
