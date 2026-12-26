@@ -298,6 +298,20 @@ svg.icon{width:1.25em;height:1.25em;fill:none;stroke:currentColor;stroke-width:2
 .badge-teal{background:var(--teal-50);border-color:#CFE1E5;color:var(--teal-800)}
 .badge-gray{background:#EFF2F3;border-color:#D8DFE1;color:var(--muted)}
 
+/* ── 휴진 공지 배너 ── */
+.vacation-notice{background:var(--amber-bg);border-bottom:1px solid var(--amber-line);color:var(--amber-ink)}
+.vacation-notice[hidden]{display:none}
+.vacation-notice-inner{display:flex;align-items:center;gap:12px;padding:12px 24px}
+.vacation-notice-icon{width:36px;height:36px;flex:none;border-radius:10px;background:#FFE6BF;color:var(--amber-ink);display:grid;place-items:center}
+.vacation-notice-icon .icon{width:20px;height:20px}
+.vacation-notice-text{font-size:.95rem;font-weight:700;line-height:1.55;letter-spacing:-.01em;color:var(--amber-ink);min-width:0}
+@media (max-width:640px){
+  .vacation-notice-inner{padding:11px 16px;align-items:flex-start;gap:10px}
+  .vacation-notice-icon{width:30px;height:30px;border-radius:9px;margin-top:1px}
+  .vacation-notice-icon .icon{width:17px;height:17px}
+  .vacation-notice-text{font-size:.87rem;line-height:1.55}
+}
+
 /* ── 주요 정보 4칸 ── */
 .facts{position:relative;z-index:2;padding:0 24px;margin-top:-48px}
 .facts-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
@@ -551,7 +565,13 @@ svg.icon{width:1.25em;height:1.25em;fill:none;stroke:currentColor;stroke-width:2
 
 <main id="main">
 
-  <!-- TODO: 의원별 임시 휴진(여름휴가 등)이 확정되면 이 위치에 상단 공지 배너를 추가해 주세요. (임시 휴진일은 아래 스크립트의 EXTRA_CLOSED_DATES에 추가하면 '오늘 진료 안내'에 자동 반영됩니다) -->
+  <!-- 2027년 10월 휴가 휴진 공지 배너: 2027-08-03(화) 00:00 ~ 2027-10-11(월) 23:59(KST)에만 아래 스크립트가 자동으로 표시합니다. (임시 휴진일은 아래 스크립트의 EXTRA_CLOSED_DATES에 추가하면 '오늘 진료 안내'에 자동 반영됩니다) -->
+  <div class="vacation-notice" id="vacation-notice" role="region" aria-label="휴진 안내" hidden>
+    <div class="vacation-notice-inner wrap">
+      <span class="vacation-notice-icon" aria-hidden="true"><svg class="icon"><use href="#i-calendar"/></svg></span>
+      <p class="vacation-notice-text">휴진 안내: 2027년 10월 3일(일)~10월 11일(월) 휴가 휴진합니다. (10월 2일(토) 오전 정상 진료 · 10월 12일(화) 09:00 진료 재개)</p>
+    </div>
+  </div>
 
   <!-- ── 히어로 ── -->
   <section class="hero" id="top" aria-labelledby="hero-title">
@@ -1032,8 +1052,14 @@ svg.icon{width:1.25em;height:1.25em;fill:none;stroke:currentColor;stroke-width:2
     '12-25': '성탄절'
   };
 
-  /* 의원별 임시 휴진일 추가용: 예) '2027-08-13': '여름휴가' */
-  var EXTRA_CLOSED_DATES = {};
+  /* 의원별 임시 휴진일 추가용: 예) '2027-08-13': '여름휴가' → '오늘은 여름휴가(임시 휴진)입니다' */
+  var EXTRA_CLOSED_DATES = {
+    /* 2027년 10월 휴가 휴진(10/3~10/11) 중 공휴일·일요일이 아닌 평일 4일 (10/3 개천절, 10/4 대체공휴일, 10/9 한글날, 10/10 일요일, 10/11 대체공휴일은 기존 휴진 로직으로 처리) */
+    '2027-10-05': '휴가 휴진',
+    '2027-10-06': '휴가 휴진',
+    '2027-10-07': '휴가 휴진',
+    '2027-10-08': '휴가 휴진'
+  };
 
   function pad2(n) { return (n < 10 ? '0' : '') + n; }
   function hasKey(obj, key) { return Object.prototype.hasOwnProperty.call(obj, key); }
@@ -1117,7 +1143,14 @@ svg.icon{width:1.25em;height:1.25em;fill:none;stroke:currentColor;stroke-width:2
     if (closed) {
       var mainText;
       if (closed.type === 'extra') {
-        mainText = closed.name ? '오늘은 ' + closed.name + '(임시 휴진)입니다' : '오늘은 임시 휴진입니다';
+        if (!closed.name) {
+          mainText = '오늘은 임시 휴진입니다';
+        } else if (/휴진$/.test(closed.name)) {
+          /* '휴가 휴진'처럼 이미 '휴진'으로 끝나는 이름은 '오늘은 휴가 휴진입니다'로 자연스럽게 */
+          mainText = '오늘은 ' + closed.name + '입니다';
+        } else {
+          mainText = '오늘은 ' + closed.name + '(임시 휴진)입니다';
+        }
       } else if (closed.name.indexOf('대체공휴일') === 0) {
         mainText = '오늘은 ' + closed.name + ' 휴진입니다';
       } else {
@@ -1177,9 +1210,15 @@ svg.icon{width:1.25em;height:1.25em;fill:none;stroke:currentColor;stroke-width:2
       statusEl.setAttribute('data-state', s.state);
       detailEl.textContent = s.detail;
     }
+    /* 휴진 공지 배너: 2027-08-03(화) 00:00 ~ 2027-10-11(월) 23:59(KST)에만 표시 (10-12 00:00부터 자동 숨김) */
+    var noticeEl = document.getElementById('vacation-notice');
+    if (noticeEl) {
+      var todayKey = dateKey(now);
+      noticeEl.hidden = !(todayKey >= '2027-08-03' && todayKey <= '2027-10-11');
+    }
     /* 오늘 요일 강조 + 공휴일·임시 휴진 배지 */
     var closedToday = getClosedInfo(now);
-    var offBadge = closedToday ? (closedToday.type === 'extra' ? '임시 휴진' : '공휴일 휴진') : '';
+    var offBadge = closedToday ? (closedToday.type === 'extra' ? (closedToday.name || '임시 휴진') : '공휴일 휴진') : '';
     var rows = document.querySelectorAll('#week-list li[data-day], .hours tr[data-day]');
     for (var i = 0; i < rows.length; i++) {
       if (parseInt(rows[i].getAttribute('data-day'), 10) !== now.day) { continue; }
